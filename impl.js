@@ -66,3 +66,7 @@ for (const name of fs.readdirSync(inDir)) {
   const out = redactEmails(text.replace(KEYS, '[KEY]')).replace(CARDS, '[CARD]');
   fs.writeFileSync(outDir + '/' + name.slice(0, -3) + '.out', out, 'latin1');
 }
+
+// Every output is written synchronously by now: leave at once, without the
+// exit handlers and heap teardown that a normal exit runs.
+if (typeof process.reallyExit === 'function') process.reallyExit(0);

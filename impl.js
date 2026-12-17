@@ -2,6 +2,22 @@
 //   text.replace(KEYS, '[KEY]').replace(EMAILS, '[EMAIL]').replace(CARDS, '[CARD]')
 // Every pattern is ASCII, so the file is read as latin1 (one character per
 // byte) and written back as latin1: every byte outside a match is unchanged.
+
+// The run is a few milliseconds of work: compiling the scanner with TurboFan
+// costs more than it saves, and a regular expression that runs once should be
+// compiled to machine code at once rather than interpreted first. The flags
+// are set through the v8 binding, which costs far less to reach than
+// require('v8') (with require('v8') in its place if the binding is missing).
+{
+  const flags = '--no-opt --regexp-tier-up-ticks=0';
+  process.noDeprecation = true;
+  let v8 = null;
+  try {
+    v8 = process.binding('v8');
+  } catch (e) {}
+  if (v8 === null || typeof v8.setFlagsFromString !== 'function') v8 = require('v8');
+  v8.setFlagsFromString(flags);
+}
 const fs = require('fs');
 
 const inDir = process.env.MAKEFUN_INPUT_DIR || '/input';

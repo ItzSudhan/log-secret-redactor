@@ -29,27 +29,28 @@ const CARDS = /\b(?:\d{4}[- ]?){3}\d{4}\b/g;
 // The email pass of /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
 // without letting the regex engine retry its leading [..]+ from every
 // character of every long token. The local part cannot hold "@", so a match
-// is anchored at an "@": its local part is the run of local characters just
-// before it (from the end of the last match at the earliest), and what
-// follows the "@" is matched by the pattern's own domain part, a sticky
-// regex as greedy as the brief's. That is the leftmost match the regex would
-// find, and the search goes on after it.
-const LOCAL = new Uint8Array(256); // [A-Za-z0-9._%+-]
-for (const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._%+-') LOCAL[ch.charCodeAt(0)] = 1;
-const DOMAIN = /[A-Za-z0-9.-]+\.[A-Za-z]{2,}/y;
+// is anchored at an "@". One sticky regex tried at each "@" reads the run of
+// local characters just before it with a lookbehind (the regex engine walks
+// it backwards in machine code, where a loop here would run in the
+// interpreter) and matches the pattern's own domain part after it, as greedy
+// as the brief's. The local part starts at the end of the last match at the
+// earliest. That is the leftmost match the regex would find, and the search
+// goes on after it. Each run is read once, by the "@" that ends it.
+const EMAIL_AT = /(?<=([A-Za-z0-9._%+-]+))@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/y;
 
 function redactEmails(t) {
   let out = '';
   let last = 0;
   let at = t.indexOf('@');
   while (at !== -1) {
-    let s = at;
-    while (s > last && LOCAL[t.charCodeAt(s - 1)] === 1) s--;
-    if (s < at) {
-      DOMAIN.lastIndex = at + 1;
-      if (DOMAIN.test(t)) {
+    EMAIL_AT.lastIndex = at;
+    const m = EMAIL_AT.exec(t);
+    if (m !== null) {
+      let s = at - m[1].length;
+      if (s < last) s = last;
+      if (s < at) {
         out += t.slice(last, s) + '[EMAIL]';
-        last = DOMAIN.lastIndex;
+        last = EMAIL_AT.lastIndex;
         at = t.indexOf('@', last);
         continue;
       }
